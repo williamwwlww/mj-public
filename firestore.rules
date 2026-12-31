@@ -1,0 +1,103 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// 1. Collection playerPrefs (ID: {userId}) -> fields:
+//    - ownerId: string (required, immutable, 1..128 chars, == userId == request.auth.uid)
+//    - displayName: string (required, mutable, 1..20 chars)
+//    - helperEnabled: bool (required, mutable)
+//    - soundEnabled: bool (required, mutable)
+//    - createdAt: int (required, immutable, epoch ms > 0)
+//    - updatedAt: int (required, mutable, monotonic epoch ms >= createdAt)
+// 2. Collection rooms (ID: {roomCode}, 4-char uppercase code) -> server-managed table state:
+//    - participantUids: list of strings (human player UIDs seated in the room)
+//    - roomCode, hostUid, phase, maxRotations, min5Required, roundNumber, dealerIndex,
+//      turnIndex, wallCount, doraTileId, lastDiscard, ronPendingCount, roundResult,
+//      players, recentMessages, createdAt, updatedAt
+// 3. Collection roomHands (ID: {handId}, "{roomCode}_{uid}") -> server-managed private hand:
+//    - ownerId: string (player UID owning this private hand)
+//    - roomCode, hand, drawnTileId, canRon, ronScore, ronDecision, updatedAt
+// 4. Collection roomSecrets (ID: {roomCode}) -> server-only secret deck/wall & bot hands:
+//    - roomCode, hostUid, wall, botHands, ronCandidates, updatedAt
+//
+// Access Matrix:
+// - playerPrefs/{userId}: get: owner; list: none; create/update: owner with strict schema, monotonic int timestamps & immutable ownerId/createdAt; delete: owner
+// - rooms/{roomCode}: get/list: authenticated seated participant (request.auth.uid in resource.data.participantUids); create/update/delete: server Admin SDK only (false)
+// - roomHands/{handId}: get/list: authenticated hand owner (resource.data.ownerId == request.auth.uid); create/update/delete: server Admin SDK only (false)
+// - roomSecrets/{roomCode}: get/list/create/update/delete: server Admin SDK only (false)
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidPlayerPref(data) {
+      return hasRequiredFields(['ownerId', 'displayName', 'helperEnabled', 'soundEnabled', 'createdAt', 'updatedAt'])
+        && hasOnlyAllowedFields(['ownerId', 'displayName', 'helperEnabled', 'soundEnabled', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches("^[A-Za-z0-9_-]+$")
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 20
+        && data.helperEnabled is bool
+        && data.soundEnabled is bool
+        && data.createdAt is int
+        && data.createdAt > 0
+        && data.createdAt <= 9999999999999
+        && data.updatedAt is int
+        && data.updatedAt >= data.createdAt
+        && data.updatedAt <= 9999999999999;
+    }
+
+    match /playerPrefs/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && request.resource.data.ownerId == userId
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidPlayerPref(request.resource.data);
+      allow update: if isOwner(userId)
+        && isValidPlayerPref(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && request.resource.data.updatedAt >= resource.data.updatedAt;
+      allow delete: if isOwner(userId);
+    }
+
+    match /rooms/{roomCode} {
+      allow get: if isAuthenticated()
+        && resource.data.get('participantUids', []) is list
+        && request.auth.uid in resource.data.get('participantUids', []);
+      allow list: if isAuthenticated()
+        && request.auth.uid in resource.data.participantUids;
+      allow create, update, delete: if false;
+    }
+
+    match /roomHands/{handId} {
+      allow get, list: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    match /roomSecrets/{roomCode} {
+      allow read, write: if false;
+    }
+  }
+}

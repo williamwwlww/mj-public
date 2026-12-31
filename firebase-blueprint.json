@@ -1,0 +1,224 @@
+{
+  "entities": {
+    "PlayerPref": {
+      "title": "Player Preferences",
+      "description": "Per-user display name and mobile table preferences owned by the signed-in user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the player.",
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Player display name shown at the table.",
+          "maxLength": 20
+        },
+        "helperEnabled": {
+          "type": "boolean",
+          "description": "Whether the Tenpai and Furiten wait helper bar is enabled."
+        },
+        "soundEnabled": {
+          "type": "boolean",
+          "description": "Whether synthesized tile sound effects are enabled."
+        },
+        "createdAt": {
+          "type": "number",
+          "description": "Creation epoch timestamp in milliseconds."
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Last update epoch timestamp in milliseconds."
+        }
+      },
+      "required": ["ownerId", "displayName", "helperEnabled", "soundEnabled", "createdAt", "updatedAt"]
+    },
+    "Room": {
+      "title": "Suzume-Jong Multiplayer Room",
+      "description": "Server-authoritative public table state synced in real time to room participants.",
+      "type": "object",
+      "properties": {
+        "roomCode": {
+          "type": "string",
+          "description": "4-character uppercase room invite code.",
+          "maxLength": 4,
+          "pattern": "^[A-Z2-9]{4}$"
+        },
+        "hostUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the room host.",
+          "maxLength": 128
+        },
+        "phase": {
+          "type": "string",
+          "description": "Current match phase: lobby, playing, ron_window, round_over, or match_over.",
+          "maxLength": 20
+        },
+        "maxRotations": {
+          "type": "number",
+          "description": "Number of full dealer rotations (1, 2, or 4)."
+        },
+        "min5Required": {
+          "type": "boolean",
+          "description": "Whether the official 5-point minimum winning rule is active."
+        },
+        "roundNumber": {
+          "type": "number",
+          "description": "1-indexed current round number."
+        },
+        "dealerIndex": {
+          "type": "number",
+          "description": "Seat index of the current Dealer (Oya)."
+        },
+        "turnIndex": {
+          "type": "number",
+          "description": "Seat index of the active player."
+        },
+        "wallCount": {
+          "type": "number",
+          "description": "Remaining undrawn tiles in the central pool."
+        },
+        "doraTileId": {
+          "type": "number",
+          "description": "Tile ID (0-43) of the face-up Dora indicator, or -1 in lobby."
+        },
+        "participantUids": {
+          "type": "array",
+          "description": "Firebase Auth UIDs of all human participants seated in this room."
+        },
+        "players": {
+          "type": "array",
+          "description": "Public seat list (uid, name, isBot, score, handCount, discards)."
+        },
+        "recentMessages": {
+          "type": "array",
+          "description": "Recent table emotes and short messages sent by seated players."
+        },
+        "createdAt": {
+          "type": "number",
+          "description": "Room creation epoch timestamp in milliseconds."
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Last state update epoch timestamp in milliseconds."
+        }
+      },
+      "required": [
+        "roomCode",
+        "hostUid",
+        "phase",
+        "maxRotations",
+        "min5Required",
+        "roundNumber",
+        "dealerIndex",
+        "turnIndex",
+        "wallCount",
+        "doraTileId",
+        "participantUids",
+        "players",
+        "recentMessages",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoomHand": {
+      "title": "Private Player Hand",
+      "description": "Server-authoritative private 5- or 6-tile hand readable only by its owner.",
+      "type": "object",
+      "properties": {
+        "roomCode": {
+          "type": "string",
+          "description": "4-character room code.",
+          "maxLength": 4,
+          "pattern": "^[A-Z2-9]{4}$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the hand owner.",
+          "maxLength": 128
+        },
+        "hand": {
+          "type": "array",
+          "description": "Private tile IDs (0-43) currently held by this player."
+        },
+        "drawnTileId": {
+          "type": "number",
+          "description": "Tile ID most recently drawn by this player, or -1."
+        },
+        "canRon": {
+          "type": "boolean",
+          "description": "Whether this player has a pending Ron opportunity."
+        },
+        "ronScore": {
+          "type": "number",
+          "description": "Calculated Ron point total if declared."
+        },
+        "ronDecision": {
+          "type": "string",
+          "description": "Player's Ron window status: none, pending, ron, or pass.",
+          "maxLength": 16
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Last update epoch timestamp in milliseconds."
+        }
+      },
+      "required": ["roomCode", "ownerId", "hand", "drawnTileId", "canRon", "ronScore", "ronDecision", "updatedAt"]
+    },
+    "RoomSecret": {
+      "title": "Server-Only Room Deck & Bot State",
+      "description": "Hidden central tile pool, AI bot hands, and Ron resolution queue accessed exclusively by the backend.",
+      "type": "object",
+      "properties": {
+        "roomCode": {
+          "type": "string",
+          "description": "4-character room code.",
+          "maxLength": 4,
+          "pattern": "^[A-Z2-9]{4}$"
+        },
+        "hostUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the room host.",
+          "maxLength": 128
+        },
+        "wall": {
+          "type": "array",
+          "description": "Ordered array of undrawn tile IDs (0-43)."
+        },
+        "botHands": {
+          "type": "object",
+          "description": "Map of AI bot IDs to their hidden tile arrays."
+        },
+        "ronCandidates": {
+          "type": "array",
+          "description": "Pending and resolved Ron candidates for the active discard."
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Last update epoch timestamp in milliseconds."
+        }
+      },
+      "required": ["roomCode", "hostUid", "wall", "botHands", "ronCandidates", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/playerPrefs/{userId}": {
+      "schema": "PlayerPref",
+      "description": "Per-player display name and table UI preferences."
+    },
+    "/rooms/{roomCode}": {
+      "schema": "Room",
+      "description": "Public multiplayer table state readable by seated room participants."
+    },
+    "/roomHands/{handId}": {
+      "schema": "RoomHand",
+      "description": "Private player tile hands readable solely by their owner."
+    },
+    "/roomSecrets/{roomCode}": {
+      "schema": "RoomSecret",
+      "description": "Server-only hidden wall and bot hands."
+    }
+  }
+}

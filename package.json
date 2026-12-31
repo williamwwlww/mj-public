@@ -1,0 +1,22 @@
+{
+  "name": "suzume-jong-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Suzume-Jong (すずめ雀 / 麻雀將) mobile multiplayer tabletop game",
+  "scripts": {
+    "build": "esbuild src/client.js --bundle --format=esm --target=es2020 --outfile=assets/app.js",
+    "start": "node server.js",
+    "lint:rules": "eslint firestore.rules"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "firebase": "^11.4.0",
+    "firebase-admin": "^13.2.0"
+  },
+  "devDependencies": {
+    "@firebase/eslint-plugin-security-rules": "0.0.2",
+    "esbuild": "^0.25.0",
+    "eslint": "^9.0.0"
+  }
+}
