@@ -1,0 +1,1966 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Suzume-Jong (すずめ雀) — Mobile P2P Mahjong</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Serif+JP:wght@600;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --felt-dark: #09291f;
+      --felt-mid: #0f3d2e;
+      --burgundy: #4a0e17;
+      --burgundy-light: #6b1525;
+      --gold: #d4af37;
+      --gold-light: #f6df96;
+      --ivory: #fdfaf2;
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      background: radial-gradient(circle at 50% 35%, var(--felt-mid) 0%, var(--felt-dark) 90%);
+      color: #f8fafc;
+      user-select: none;
+    }
+
+    .font-jp {
+      font-family: 'Noto Serif JP', serif;
+    }
+
+    .felt-bg {
+      background-image:
+        radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 0),
+        radial-gradient(circle at 50% 30%, #134e3b 0%, #09291f 92%);
+      background-size: 16px 16px, 100% 100%;
+    }
+
+    .burgundy-card {
+      background: linear-gradient(155deg, #681422 0%, #4a0e17 100%);
+      border: 1.5px solid rgba(212, 175, 55, 0.5);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(246, 223, 150, 0.22);
+    }
+
+    .gold-btn {
+      background: linear-gradient(180deg, #f3d27a 0%, #d4af37 100%);
+      color: #360810;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+    .gold-btn:active {
+      transform: scale(0.97);
+      filter: brightness(0.95);
+    }
+
+    .action-btn-win {
+      background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+      border: 2px solid #fde047;
+      box-shadow: 0 0 18px rgba(239, 68, 68, 0.65), 0 6px 14px rgba(0, 0, 0, 0.4);
+      animation: pulseWin 1.3s infinite;
+    }
+    @keyframes pulseWin {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 14px rgba(239, 68, 68, 0.6); }
+      50% { transform: scale(1.03); box-shadow: 0 0 26px rgba(250, 204, 21, 0.85); }
+    }
+
+    /* 3D Mahjong Tiles */
+    .mj-tile {
+      position: relative;
+      background: linear-gradient(180deg, #ffffff 0%, #f8f2e4 82%, #e7dcc5 100%);
+      border-radius: 7px;
+      border: 1.5px solid #d6cbb5;
+      box-shadow:
+        0 4px 0 #1b654a,
+        0 5px 0 #104230,
+        0 7px 10px rgba(0, 0, 0, 0.42);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .mj-tile-xs {
+      width: 24px;
+      height: 33px;
+      border-radius: 4px;
+      border-width: 1px;
+      box-shadow: 0 2px 0 #1b654a, 0 3px 4px rgba(0, 0, 0, 0.35);
+    }
+
+    .mj-tile-sm {
+      width: 29px;
+      height: 39px;
+      border-radius: 5px;
+      border-width: 1px;
+      box-shadow: 0 2px 0 #1b654a, 0 3px 5px rgba(0, 0, 0, 0.35);
+    }
+
+    .mj-tile-md {
+      width: 38px;
+      height: 52px;
+      border-radius: 6px;
+      box-shadow: 0 3px 0 #1b654a, 0 4px 8px rgba(0, 0, 0, 0.38);
+    }
+
+    .mj-tile-lg {
+      width: 48px;
+      height: 66px;
+    }
+    @media (min-width: 380px) {
+      .mj-tile-lg {
+        width: 53px;
+        height: 72px;
+      }
+    }
+
+    /* Unmistakable Red Tile Border */
+    .mj-tile-red {
+      border-color: rgba(220, 38, 38, 0.75);
+      background: linear-gradient(180deg, #fffafa 0%, #fef2f2 85%, #f5d6d6 100%);
+    }
+
+    /* Dora Golden Glow & Star */
+    .mj-tile-dora {
+      border-color: #f59e0b;
+      box-shadow:
+        0 4px 0 #b45309,
+        0 5px 0 #78350f,
+        0 0 12px rgba(250, 204, 21, 0.8);
+    }
+    .mj-tile-xs.mj-tile-dora, .mj-tile-sm.mj-tile-dora {
+      box-shadow: 0 2px 0 #b45309, 0 0 8px rgba(250, 204, 21, 0.75);
+    }
+
+    .dora-star {
+      position: absolute;
+      top: 1px;
+      left: 2px;
+      font-size: 9px;
+      line-height: 1;
+      color: #d97706;
+      text-shadow: 0 0 3px #fef08a;
+      pointer-events: none;
+    }
+    .mj-tile-xs .dora-star, .mj-tile-sm .dora-star {
+      font-size: 7px;
+      top: 0.5px;
+      left: 1px;
+    }
+
+    .red-dot-badge {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      width: 6px;
+      height: 6px;
+      border-radius: 9999px;
+      background: #dc2626;
+      box-shadow: 0 0 3px rgba(220, 38, 38, 0.8);
+      pointer-events: none;
+    }
+    .mj-tile-xs .red-dot-badge, .mj-tile-sm .red-dot-badge {
+      width: 4px;
+      height: 4px;
+      top: 1.5px;
+      right: 1.5px;
+    }
+
+    .mj-tile-selected {
+      transform: translateY(-13px) scale(1.04);
+      box-shadow:
+        0 6px 0 #1b654a,
+        0 8px 0 #104230,
+        0 14px 20px rgba(0, 0, 0, 0.55),
+        0 0 0 2.5px #facc15;
+      z-index: 10;
+    }
+
+    .mj-tile-drawn {
+      margin-left: 7px;
+    }
+
+    .last-discard-ring {
+      box-shadow: 0 0 0 2px #facc15, 0 0 10px rgba(250, 204, 21, 0.8);
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(212, 175, 55, 0.45);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="felt-bg flex flex-col items-center justify-center">
+
+  <!-- Toast Banner -->
+  <div id="toast" class="fixed top-3 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-stone-950/95 border border-amber-400/60 text-amber-100 text-xs font-semibold shadow-2xl transition-all duration-200 opacity-0 pointer-events-none whitespace-nowrap">
+    Copied!
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- VIEW 1: TITLE SCREEN                                      -->
+  <!-- ========================================================= -->
+  <main id="view-landing" class="w-full max-w-md h-[100dvh] flex flex-col justify-between p-4 overflow-y-auto custom-scroll">
+    <!-- Emblem Header -->
+    <div class="burgundy-card rounded-2xl p-4 text-center relative mt-1">
+      <button onclick="openRulesModal()" class="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-black/35 border border-amber-400/40 text-amber-200 font-bold text-sm flex items-center justify-center active:scale-95" title="Rules">?</button>
+      <div class="inline-block px-2.5 py-0.5 rounded-full bg-black/35 border border-amber-400/35 text-[10px] tracking-widest uppercase text-amber-300 font-bold mb-1.5">
+        Minimalist Japanese Mahjong
+      </div>
+      <h1 class="font-jp text-3xl font-black tracking-wider text-amber-100 drop-shadow">すずめ雀</h1>
+      <p class="text-[11px] font-bold tracking-[0.22em] text-amber-400 uppercase mt-0.5">SUZUME-JONG · P2P MOBILE</p>
+      <div id="landing-deco-tiles" class="flex justify-center gap-1.5 mt-3.5"></div>
+    </div>
+
+    <!-- Main Menu Card -->
+    <div class="bg-black/40 backdrop-blur-md border border-white/10 rounded-2xl p-4 my-3 shadow-2xl">
+      <label class="block text-[11px] font-bold uppercase tracking-wider text-emerald-200/80 mb-1">Display Name</label>
+      <input id="input-nickname" type="text" maxlength="12" placeholder="e.g. Kenji"
+        class="w-full px-3.5 py-2.5 rounded-xl bg-black/45 border border-emerald-400/30 text-white placeholder-emerald-200/35 focus:outline-none focus:border-amber-400 text-base font-semibold mb-3.5" />
+
+      <!-- Mode Tabs -->
+      <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-black/45 mb-3.5">
+        <button id="tab-online" onclick="switchLandingTab('online')" class="py-2 rounded-lg text-xs font-extrabold transition bg-amber-500/20 text-amber-300 border border-amber-400/45">
+          Play with Friends (P2P)
+        </button>
+        <button id="tab-solo" onclick="switchLandingTab('solo')" class="py-2 rounded-lg text-xs font-extrabold transition text-emerald-200/70 hover:text-white">
+          Solo vs AI Bots
+        </button>
+      </div>
+
+      <!-- ONLINE P2P PANEL -->
+      <div id="panel-online" class="space-y-3">
+        <div id="p2p-status-banner" class="hidden text-xs bg-amber-950/80 border border-amber-400/50 text-amber-200 rounded-xl p-2.5 text-center font-medium"></div>
+
+        <button id="btn-create-room" onclick="createP2PRoom()" class="gold-btn w-full py-3 rounded-xl font-extrabold text-sm tracking-wide">
+          Create Room (Host)
+        </button>
+
+        <div class="flex items-center gap-2">
+          <div class="h-px flex-1 bg-white/15"></div>
+          <span class="text-[10px] text-emerald-200/60 uppercase font-bold">or join friend</span>
+          <div class="h-px flex-1 bg-white/15"></div>
+        </div>
+
+        <div class="flex gap-2">
+          <input id="input-room-code" type="text" maxlength="4" placeholder="CODE"
+            class="w-24 text-center uppercase tracking-[0.22em] font-black text-base px-2 py-2.5 rounded-xl bg-black/45 border border-emerald-400/35 text-amber-200 placeholder-emerald-200/30 focus:outline-none focus:border-amber-400" />
+          <button id="btn-join-room" onclick="joinP2PRoom()" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-extrabold text-sm shadow-lg transition">
+            Join Room
+          </button>
+        </div>
+      </div>
+
+      <!-- SOLO VS BOTS PANEL -->
+      <div id="panel-solo" class="hidden space-y-3">
+        <div>
+          <label class="block text-xs text-emerald-200/80 mb-1 font-semibold">Total Players (You + AI Bots)</label>
+          <select id="solo-player-count" class="w-full px-3 py-2.5 rounded-xl bg-black/50 border border-emerald-400/35 text-white font-bold text-sm focus:outline-none focus:border-amber-400">
+            <option value="2">2 Players (1 AI Bot · 2 Rotations)</option>
+            <option value="3">3 Players (2 AI Bots · 2 Rotations)</option>
+            <option value="4" selected>4 Players (3 AI Bots · 1 Rotation)</option>
+            <option value="5">5 Players (4 AI Bots · 1 Rotation)</option>
+          </select>
+        </div>
+        <button onclick="startSoloGame()" class="gold-btn w-full py-3 rounded-xl font-extrabold text-sm tracking-wide">
+          Start Offline Match
+        </button>
+      </div>
+    </div>
+
+    <!-- Bottom Rules Button -->
+    <button onclick="openRulesModal()" class="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-emerald-100 text-xs font-bold flex items-center justify-center gap-2 mb-1">
+      <span>📖</span> Rules & Scoring Cheat Sheet
+    </button>
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- VIEW 2: P2P LOBBY                                         -->
+  <!-- ========================================================= -->
+  <section id="view-lobby" class="hidden w-full max-w-md h-[100dvh] flex-col justify-between p-4">
+    <!-- Room Code & Smart Invite -->
+    <div class="burgundy-card rounded-2xl p-4 text-center mt-1">
+      <div class="text-[10px] uppercase tracking-widest text-amber-300/85 font-bold">Room Code</div>
+      <div class="flex items-center justify-center gap-3 mt-1">
+        <span id="lobby-room-code" class="text-4xl font-black tracking-[0.25em] text-amber-200 font-mono">----</span>
+      </div>
+      <div class="flex gap-2 justify-center mt-3">
+        <button onclick="copyInviteLink()" class="gold-btn px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5">
+          <span>🔗</span> Copy Invite Link
+        </button>
+        <button onclick="copyRoomCode()" class="px-3 py-2 rounded-xl bg-black/35 border border-amber-400/45 text-amber-200 text-xs font-bold active:scale-95">
+          Copy Code
+        </button>
+      </div>
+      <p class="text-[11px] text-amber-100/75 mt-2">Friends tap the link, enter their name, and join instantly!</p>
+    </div>
+
+    <!-- Connected Players List -->
+    <div class="bg-black/40 backdrop-blur-md border border-white/10 rounded-2xl p-4 my-3 flex-1 flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between mb-2.5">
+        <h2 class="text-xs font-extrabold uppercase tracking-wider text-emerald-200">
+          Players (<span id="lobby-player-count">1</span>/5)
+        </h2>
+        <span id="lobby-conn-status" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+          Connected
+        </span>
+      </div>
+
+      <div id="lobby-players-list" class="space-y-2 flex-1 overflow-y-auto custom-scroll pr-0.5"></div>
+
+      <!-- Host Controls -->
+      <div id="lobby-host-controls" class="hidden mt-3 pt-3 border-t border-white/10 space-y-2">
+        <div class="flex gap-2">
+          <button id="btn-add-bot" onclick="hostAddBot()" class="flex-1 py-2 rounded-xl bg-emerald-800/70 border border-emerald-400/35 text-emerald-100 text-xs font-bold active:scale-95">
+            + Add AI Bot
+          </button>
+          <button id="btn-start-p2p" onclick="hostStartMatch()" class="gold-btn flex-[1.5] py-2.5 rounded-xl font-extrabold text-sm disabled:opacity-40 disabled:pointer-events-none">
+            Start Game
+          </button>
+        </div>
+      </div>
+
+      <!-- Client Waiting Message -->
+      <div id="lobby-guest-msg" class="hidden mt-3 pt-3 border-t border-white/10 text-center text-xs text-amber-200/85 font-semibold">
+        Waiting for Host to start the match...
+      </div>
+    </div>
+
+    <button onclick="leaveGame()" class="w-full py-2.5 rounded-xl bg-red-950/70 border border-red-400/35 text-red-200 text-xs font-bold">
+      Leave Room
+    </button>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- VIEW 3: PORTRAIT GAME TABLE (100dvh, NO SCROLL)           -->
+  <!-- ========================================================= -->
+  <section id="view-game" class="hidden w-full max-w-md h-[100dvh] flex-col justify-between p-2 gap-1.5 overflow-hidden">
+
+    <!-- TOP BAR -->
+    <header class="burgundy-card rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-1.5 shrink-0">
+      <div class="flex items-center gap-1.5">
+        <button id="top-room-badge" onclick="copyInviteLink()" class="px-2 py-1 rounded-lg bg-black/40 border border-amber-400/45 text-amber-200 text-[11px] font-mono font-extrabold">
+          SOLO
+        </button>
+        <div class="flex flex-col leading-tight">
+          <span id="top-round-label" class="text-[11px] font-extrabold text-amber-100">East 1</span>
+          <span class="text-[10px] text-amber-300/85">Wall: <strong id="top-wall-count" class="text-white">23</strong></span>
+        </div>
+      </div>
+
+      <!-- Face-Up Dora -->
+      <div class="flex items-center gap-1.5 bg-black/35 px-2 py-1 rounded-lg border border-amber-400/35">
+        <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">Dora</span>
+        <div id="top-dora-tile"></div>
+      </div>
+
+      <!-- Helper / Rules / Exit -->
+      <div class="flex items-center gap-1">
+        <button id="btn-toggle-helper" onclick="toggleHelper()" class="px-2 h-8 rounded-lg bg-emerald-950/80 border border-emerald-400/40 text-emerald-200 text-[10px] font-extrabold" title="Toggle Tenpai Helper">
+          💡 ON
+        </button>
+        <button onclick="openRulesModal()" class="w-8 h-8 rounded-lg bg-black/35 border border-amber-400/35 text-amber-200 font-bold text-xs flex items-center justify-center" title="Rules">?</button>
+        <button onclick="confirmLeaveModal()" class="w-8 h-8 rounded-lg bg-black/35 border border-white/15 text-red-200 font-bold text-xs flex items-center justify-center" title="Exit">✕</button>
+      </div>
+    </header>
+
+    <!-- NETWORK ALERT BANNER (if disconnect occurs) -->
+    <div id="game-net-banner" class="hidden px-3 py-1.5 rounded-lg bg-red-950/90 border border-red-400/60 text-red-100 text-[11px] font-bold text-center shrink-0"></div>
+
+    <!-- OPPONENTS AREA -->
+    <div id="opponents-area" class="grid gap-1.5 shrink-0"></div>
+
+    <!-- CENTER STATUS & RON/TSUMO ACTION BAR -->
+    <div class="bg-black/35 backdrop-blur-sm border border-emerald-400/20 rounded-xl px-2.5 py-2 flex flex-col items-center justify-center shrink-0 min-h-[56px]">
+      <div id="turn-status-text" class="text-xs font-bold text-emerald-100 text-center"></div>
+
+      <!-- RON Prompt with Countdown -->
+      <div id="ron-prompt-box" class="hidden w-full mt-1.5 flex items-center justify-center gap-2">
+        <button id="btn-declare-ron" onclick="sendPlayerAction({ type: 'ron' })" class="action-btn-win flex-1 py-2 px-3 rounded-xl text-white font-black text-xs tracking-wide">
+          RON! (+5 pts)
+        </button>
+        <button onclick="sendPlayerAction({ type: 'pass' })" class="px-4 py-2 rounded-xl bg-stone-800 border border-white/25 text-stone-200 font-bold text-xs active:scale-95">
+          Pass (<span id="ron-timer-sec">8</span>s)
+        </button>
+      </div>
+
+      <!-- TSUMO Prompt -->
+      <div id="tsumo-prompt-box" class="hidden w-full mt-1.5 flex items-center justify-center">
+        <button id="btn-declare-tsumo" onclick="sendPlayerAction({ type: 'tsumo' })" class="action-btn-win w-full py-2 px-4 rounded-xl text-white font-black text-xs tracking-wide">
+          TSUMO! (+5 pts)
+        </button>
+      </div>
+    </div>
+
+    <!-- MY DISCARD RIVER (Flex-grow to absorb remaining space cleanly) -->
+    <div class="bg-black/25 border border-white/10 rounded-xl p-2 flex-1 flex flex-col justify-between min-h-0 overflow-hidden">
+      <div class="flex items-center justify-between mb-1 shrink-0">
+        <div class="flex items-center gap-1.5">
+          <span id="my-dealer-badge" class="hidden px-1.5 py-0.5 rounded bg-amber-400 text-red-950 text-[10px] font-black">親</span>
+          <span id="my-name-label" class="text-xs font-bold text-white">You</span>
+          <span class="text-xs font-extrabold text-amber-300"><span id="my-score-label">40</span> pts</span>
+        </div>
+        <span class="text-[10px] text-emerald-200/60 font-semibold">Your Discards</span>
+      </div>
+      <div id="my-discards-row" class="flex flex-wrap gap-1 items-start content-start overflow-y-auto custom-scroll flex-1"></div>
+    </div>
+
+    <!-- TENPAI & FURITEN HELPER BAR -->
+    <div id="helper-bar" class="hidden px-2.5 py-1 rounded-lg bg-emerald-950/90 border border-emerald-400/40 flex items-center justify-between text-[11px] shrink-0">
+      <div id="helper-tenpai-text" class="flex items-center gap-1 text-emerald-100 font-semibold flex-wrap"></div>
+      <span id="helper-furiten-badge" class="hidden px-1.5 py-0.5 rounded bg-red-600 text-white text-[9px] font-black tracking-wider">FURITEN</span>
+    </div>
+
+    <!-- BOTTOM 6-TILE HAND RACK -->
+    <div class="bg-gradient-to-t from-black/70 to-black/35 border border-amber-400/30 rounded-2xl p-2 pt-2.5 shadow-2xl shrink-0">
+      <div id="my-hand-dock" class="flex items-end justify-center gap-1 min-h-[76px] pb-0.5"></div>
+      <div class="flex items-center justify-between mt-1.5 gap-2">
+        <span id="hand-hint-text" class="text-[11px] text-emerald-200/80 font-medium pl-1 truncate">
+          Tap a tile to select
+        </span>
+        <button id="btn-discard-selected" onclick="confirmDiscardSelected()" disabled
+          class="px-5 py-2 rounded-xl bg-amber-400 text-stone-950 font-extrabold text-xs tracking-wide shadow-md disabled:opacity-30 disabled:pointer-events-none active:scale-95 transition shrink-0">
+          Discard
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- MODAL: ROUND SUMMARY / FINAL RANKINGS                     -->
+  <!-- ========================================================= -->
+  <div id="modal-round-summary" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="burgundy-card w-full max-w-md rounded-2xl p-4 max-h-[88dvh] flex flex-col">
+      <div class="text-center border-b border-amber-400/25 pb-2.5">
+        <div id="summary-subtitle" class="text-[11px] font-bold uppercase tracking-widest text-amber-300">Round Complete</div>
+        <h2 id="summary-title" class="text-2xl font-black text-white mt-0.5">TSUMO!</h2>
+      </div>
+
+      <div id="summary-body" class="py-3 overflow-y-auto custom-scroll space-y-2.5 flex-1"></div>
+
+      <div class="pt-2.5 border-t border-amber-400/25">
+        <button id="btn-next-round" onclick="hostNextRoundOrPlayAgain()" class="gold-btn w-full py-3 rounded-xl font-extrabold text-sm">
+          Next Round
+        </button>
+        <p id="summary-wait-host" class="hidden text-center text-xs text-amber-200/85 mt-1.5 font-medium">
+          Waiting for Host...
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL: RULES & SCORING CHEAT SHEET                        -->
+  <!-- ========================================================= -->
+  <div id="modal-rules" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="burgundy-card w-full max-w-md rounded-2xl p-4 max-h-[88dvh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-amber-400/25 pb-2">
+        <h2 class="font-jp text-lg font-bold text-amber-100">すずめ雀 Rules & Scoring</h2>
+        <button onclick="closeRulesModal()" class="w-8 h-8 rounded-full bg-black/40 text-amber-200 font-bold text-sm">✕</button>
+      </div>
+      <div class="py-3 overflow-y-auto custom-scroll text-xs text-amber-50/90 space-y-3 leading-relaxed">
+        <div>
+          <h3 class="font-bold text-amber-300 uppercase tracking-wider mb-1">1. Goal & 44-Tile Deck</h3>
+          <p>Form <strong>two 3-tile sets</strong> (6 tiles total) worth at least <strong>5 points</strong> (before Dealer bonus). No Chi, Pon, or Kan!</p>
+          <ul class="list-disc pl-4 mt-1 space-y-0.5 text-amber-100/80">
+            <li><strong>1–9 Bamboo:</strong> 4 each (1 of each number is a <span class="text-red-400 font-bold">Red Tile</span>).</li>
+            <li><strong>Green Dragon (發):</strong> 4 tiles (never red).</li>
+            <li><strong>Red Dragon (中):</strong> 4 tiles (ALL 4 are <span class="text-red-400 font-bold">Red Tiles</span>).</li>
+            <li><strong>Dora (★):</strong> The face-up tile itself is the Dora.</li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="font-bold text-amber-300 uppercase tracking-wider mb-1">2. Base Set Points</h3>
+          <ul class="list-disc pl-4 space-y-0.5">
+            <li><strong>Sequence (Shuntsu)</strong> (e.g. 2-3-4 Bamboo): <strong>+1 pt</strong></li>
+            <li><strong>Triplet (Koutsu)</strong> (e.g. 7-7-7 or 發-發-發): <strong>+2 pts</strong></li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="font-bold text-amber-300 uppercase tracking-wider mb-1">3. Standard Bonuses (Stackable)</h3>
+          <ul class="list-disc pl-4 space-y-0.5">
+            <li><strong>Red Tile (赤牌):</strong> +1 pt each (red 1–9 bamboo & all 中)</li>
+            <li><strong>Dora (ドラ):</strong> +1 pt each matching the face-up Dora</li>
+            <li><strong>Tanyao (タンヤオ):</strong> +1 pt (all 6 tiles are 2–8 bamboo)</li>
+            <li><strong>Chanta (チャンタ):</strong> +2 pts (both sets contain 1, 9, 發, or 中)</li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="font-bold text-amber-300 uppercase tracking-wider mb-1">4. Yakuman (Replaces Standard Bonuses)</h3>
+          <ul class="list-disc pl-4 space-y-0.5">
+            <li><strong>All Green (+10 pts):</strong> All 6 tiles are non-red 2, 3, 4, 6, 8 bamboo or 發</li>
+            <li><strong>Chin-Yao (+15 pts):</strong> All 6 tiles are 1, 9, 發, or 中</li>
+            <li><strong>Super Red (+20 pts):</strong> All 6 tiles are Red Tiles</li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="font-bold text-amber-300 uppercase tracking-wider mb-1">5. Dealer, Furiten & Payouts</h3>
+          <ul class="list-disc pl-4 space-y-0.5">
+            <li><strong>Dealer (親):</strong> +2 bonus pts (added <em>after</em> reaching 5 pts).</li>
+            <li><strong>Furiten:</strong> Cannot <strong>Ron</strong> if any tile that completes your 5-tile hand into a 2-set hand is in your own discard pile (Tsumo still allowed).</li>
+            <li><strong>Ron:</strong> Discarder pays full score. <strong>Tsumo:</strong> Opponents split score (rounded up).</li>
+          </ul>
+        </div>
+      </div>
+      <button onclick="closeRulesModal()" class="gold-btn w-full py-2.5 rounded-xl font-extrabold text-xs mt-1">Got It!</button>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL: CONFIRM LEAVE                                      -->
+  <!-- ========================================================= -->
+  <div id="modal-leave" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="burgundy-card w-full max-w-xs rounded-2xl p-4 text-center">
+      <h3 class="text-base font-extrabold text-white">Leave Match?</h3>
+      <p class="text-xs text-amber-100/80 mt-1 mb-4">You will disconnect and return to the title screen.</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="closeLeaveModal()" class="py-2.5 rounded-xl bg-white/10 text-white font-bold text-xs">Cancel</button>
+        <button onclick="leaveGame()" class="py-2.5 rounded-xl bg-red-600 text-white font-bold text-xs">Leave</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- JAVASCRIPT ENGINE + PEERJS P2P MULTIPLAYER                -->
+  <!-- ========================================================= -->
+  <script>
+    // =========================================================================
+    // 1. 44-TILE DECK & INLINE SVG RENDERER
+    // =========================================================================
+    const ALL_TILES = [];
+    for (let num = 1; num <= 9; num++) {
+      for (let copy = 0; copy < 4; copy++) {
+        ALL_TILES.push({
+          id: (num - 1) * 4 + copy,
+          type: num,
+          isRed: copy === 0, // 1 of each 1-9 Bamboo is Red
+          sortKey: num * 10 + (copy === 0 ? 1 : 0)
+        });
+      }
+    }
+    for (let copy = 0; copy < 4; copy++) {
+      ALL_TILES.push({ id: 36 + copy, type: 'G', isRed: false, sortKey: 100 }); // 發
+    }
+    for (let copy = 0; copy < 4; copy++) {
+      ALL_TILES.push({ id: 40 + copy, type: 'R', isRed: true, sortKey: 110 }); // 中 (all 4 Red)
+    }
+
+    function getTile(id) { return ALL_TILES[id]; }
+    function getTileLabel(type) {
+      if (type === 'G') return '發';
+      if (type === 'R') return '中';
+      return `${type}s`;
+    }
+    function sortTileIds(ids) {
+      return [...ids].sort((a, b) => {
+        const ta = getTile(a), tb = getTile(b);
+        return ta.sortKey !== tb.sortKey ? ta.sortKey - tb.sortKey : a - b;
+      });
+    }
+
+    function renderTileSVG(tile) {
+      const mainColor = tile.isRed ? '#dc2626' : '#15803d';
+      const accentColor = tile.isRed ? '#991b1b' : '#14532d';
+      const blueColor = tile.isRed ? '#dc2626' : '#1d4ed8';
+
+      if (tile.type === 'G') {
+        return `<svg viewBox="0 0 40 54" class="w-full h-full p-0.5">
+          <text x="20" y="38" text-anchor="middle" fill="#15803d" font-family="'Noto Serif JP', serif" font-weight="900" font-size="28">發</text>
+        </svg>`;
+      }
+      if (tile.type === 'R') {
+        return `<svg viewBox="0 0 40 54" class="w-full h-full p-0.5">
+          <text x="20" y="38" text-anchor="middle" fill="#dc2626" font-family="'Noto Serif JP', serif" font-weight="900" font-size="28">中</text>
+        </svg>`;
+      }
+
+      const stick = (x, y, h, color = mainColor, tilt = 0) => {
+        const tr = tilt ? `transform="rotate(${tilt} ${x} ${y + h / 2})"` : '';
+        return `<g ${tr}>
+          <rect x="${x - 2.6}" y="${y}" width="5.2" height="${h}" rx="2.2" fill="${color}" />
+          <rect x="${x - 1}" y="${y + 2}" width="2" height="${h - 4}" rx="1" fill="#ffffff" opacity="0.35" />
+          <line x1="${x - 2.6}" y1="${y + h / 2}" x2="${x + 2.6}" y2="${y + h / 2}" stroke="#fdfaf2" stroke-width="1.2" />
+        </g>`;
+      };
+
+      let shapes = '';
+      switch (tile.type) {
+        case 1:
+          // Iconic Sparrow (Suzume) perched on bamboo
+          shapes = `
+            <path d="M9 42 Q20 35 31 37" stroke="${accentColor}" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+            <ellipse cx="21" cy="25" rx="9" ry="7" fill="${tile.isRed ? '#dc2626' : '#854d0e'}" />
+            <circle cx="27" cy="18" r="5" fill="${tile.isRed ? '#b91c1c' : '#713f12'}" />
+            <circle cx="28.6" cy="17" r="1.2" fill="#ffffff" />
+            <polygon points="31.5,17.5 36,19 31.5,20.5" fill="#f59e0b" />
+            <path d="M13 24 L6 16 L11 28 Z" fill="${mainColor}" />
+            <ellipse cx="20" cy="27" rx="5" ry="3.5" fill="#fef3c7" opacity="0.88" />
+            <line x1="19" y1="32" x2="17" y2="38" stroke="#78350f" stroke-width="1.5" />
+            <line x1="23" y1="32" x2="24" y2="37" stroke="#78350f" stroke-width="1.5" />
+          `;
+          break;
+        case 2:
+          shapes = stick(20, 7, 17, blueColor) + stick(20, 29, 17, mainColor);
+          break;
+        case 3:
+          shapes = stick(20, 7, 17, blueColor) + stick(12, 29, 17, mainColor) + stick(28, 29, 17, mainColor);
+          break;
+        case 4:
+          shapes = stick(12, 7, 17, blueColor) + stick(28, 7, 17, mainColor) +
+                   stick(12, 29, 17, mainColor) + stick(28, 29, 17, blueColor);
+          break;
+        case 5:
+          shapes = stick(10, 7, 17, mainColor) + stick(30, 7, 17, blueColor) +
+                   stick(20, 18, 17, '#dc2626') +
+                   stick(10, 29, 17, blueColor) + stick(30, 29, 17, mainColor);
+          break;
+        case 6:
+          shapes = stick(10, 7, 17, mainColor) + stick(20, 7, 17, mainColor) + stick(30, 7, 17, mainColor) +
+                   stick(10, 29, 17, blueColor) + stick(20, 29, 17, blueColor) + stick(30, 29, 17, blueColor);
+          break;
+        case 7:
+          shapes = stick(20, 5, 13, '#dc2626') +
+                   stick(10, 21, 13, blueColor) + stick(20, 21, 13, mainColor) + stick(30, 21, 13, blueColor) +
+                   stick(10, 36, 13, blueColor) + stick(20, 36, 13, mainColor) + stick(30, 36, 13, blueColor);
+          break;
+        case 8:
+          shapes = stick(9, 7, 16, mainColor) + stick(20, 8, 14, mainColor, 26) + stick(20, 8, 14, mainColor, -26) + stick(31, 7, 16, mainColor) +
+                   stick(9, 30, 16, blueColor) + stick(20, 31, 14, blueColor, -26) + stick(20, 31, 14, blueColor, 26) + stick(31, 30, 16, blueColor);
+          break;
+        case 9:
+          shapes = stick(10, 5, 13, '#dc2626') + stick(20, 5, 13, blueColor) + stick(30, 5, 13, mainColor) +
+                   stick(10, 20, 13, '#dc2626') + stick(20, 20, 13, blueColor) + stick(30, 20, 13, mainColor) +
+                   stick(10, 35, 13, '#dc2626') + stick(20, 35, 13, blueColor) + stick(30, 35, 13, mainColor);
+          break;
+      }
+      return `<svg viewBox="0 0 40 54" class="w-full h-full">${shapes}</svg>`;
+    }
+
+    function createTileHTML(tileId, size = 'lg', opts = {}) {
+      const tile = getTile(tileId);
+      const isDora = opts.doraType !== undefined && tile.type === opts.doraType;
+      const classes = [
+        'mj-tile',
+        `mj-tile-${size}`,
+        tile.isRed ? 'mj-tile-red' : '',
+        isDora ? 'mj-tile-dora' : '',
+        opts.selected ? 'mj-tile-selected' : '',
+        opts.drawn ? 'mj-tile-drawn' : '',
+        opts.lastDiscard ? 'last-discard-ring' : '',
+        opts.clickable ? 'cursor-pointer' : ''
+      ].filter(Boolean).join(' ');
+
+      const doraStar = isDora ? `<span class="dora-star">★</span>` : '';
+      const redDot = tile.isRed ? `<span class="red-dot-badge"></span>` : '';
+      const clickAttr = opts.onClick ? `onclick="${opts.onClick}"` : '';
+      return `<div class="${classes}" ${clickAttr}>${renderTileSVG(tile)}${doraStar}${redDot}</div>`;
+    }
+
+    // =========================================================================
+    // 2. EXACT SUZUME-JONG RULES & SCORING ENGINE
+    // =========================================================================
+    const TERMINAL_OR_DRAGON = new Set([1, 9, 'G', 'R']);
+    const GREEN_TYPES = new Set([2, 3, 4, 6, 8, 'G']);
+
+    function classifySet(threeTiles) {
+      const types = threeTiles.map(t => t.type);
+      if (types[0] === types[1] && types[1] === types[2]) {
+        return { kind: 'Triplet', pts: 2, tiles: threeTiles };
+      }
+      if (types.every(t => typeof t === 'number')) {
+        const sorted = [...threeTiles].sort((a, b) => a.type - b.type);
+        if (sorted[0].type + 1 === sorted[1].type && sorted[1].type + 1 === sorted[2].type) {
+          return { kind: 'Sequence', pts: 1, tiles: sorted };
+        }
+      }
+      return null;
+    }
+
+    function canFormTwoSets(tileIds6) {
+      if (!tileIds6 || tileIds6.length !== 6) return false;
+      const tiles = tileIds6.map(getTile);
+      for (let i = 1; i <= 4; i++) {
+        for (let j = i + 1; j <= 5; j++) {
+          const gA = [tiles[0], tiles[i], tiles[j]];
+          const gB = [];
+          for (let k = 1; k <= 5; k++) if (k !== i && k !== j) gB.push(tiles[k]);
+          if (classifySet(gA) && classifySet(gB)) return true;
+        }
+      }
+      return false;
+    }
+
+    function evaluateHand(tileIds6, doraType, isDealer) {
+      if (!tileIds6 || tileIds6.length !== 6) return null;
+      const tiles = tileIds6.map(getTile);
+      let best = null;
+
+      for (let i = 1; i <= 4; i++) {
+        for (let j = i + 1; j <= 5; j++) {
+          const groupA = [tiles[0], tiles[i], tiles[j]];
+          const groupB = [];
+          for (let k = 1; k <= 5; k++) if (k !== i && k !== j) groupB.push(tiles[k]);
+
+          const setA = classifySet(groupA);
+          const setB = classifySet(groupB);
+          if (!setA || !setB) continue;
+
+          const basePoints = setA.pts + setB.pts;
+          const items = [
+            { label: `${setA.kind} (${setA.tiles.map(t => getTileLabel(t.type)).join('-')})`, pts: setA.pts },
+            { label: `${setB.kind} (${setB.tiles.map(t => getTileLabel(t.type)).join('-')})`, pts: setB.pts }
+          ];
+
+          const isSuperRed = tiles.every(t => t.isRed);
+          const isChinYao = tiles.every(t => TERMINAL_OR_DRAGON.has(t.type));
+          const isAllGreen = tiles.every(t => !t.isRed && GREEN_TYPES.has(t.type));
+
+          let bonusPoints = 0;
+          if (isSuperRed) {
+            bonusPoints = 20;
+            items.push({ label: 'Super Red (Yakuman)', pts: 20, highlight: true });
+          } else if (isChinYao) {
+            bonusPoints = 15;
+            items.push({ label: 'Chin-Yao (Yakuman)', pts: 15, highlight: true });
+          } else if (isAllGreen) {
+            bonusPoints = 10;
+            items.push({ label: 'All Green (Yakuman)', pts: 10, highlight: true });
+          } else {
+            const redCount = tiles.filter(t => t.isRed).length;
+            if (redCount > 0) {
+              bonusPoints += redCount;
+              items.push({ label: `Red Tiles ×${redCount}`, pts: redCount });
+            }
+            const doraCount = tiles.filter(t => t.type === doraType).length;
+            if (doraCount > 0) {
+              bonusPoints += doraCount;
+              items.push({ label: `Dora (${getTileLabel(doraType)}) ×${doraCount}`, pts: doraCount });
+            }
+            if (tiles.every(t => typeof t.type === 'number' && t.type >= 2 && t.type <= 8)) {
+              bonusPoints += 1;
+              items.push({ label: 'Tanyao (All Simples)', pts: 1 });
+            }
+            const aOut = setA.tiles.some(t => TERMINAL_OR_DRAGON.has(t.type));
+            const bOut = setB.tiles.some(t => TERMINAL_OR_DRAGON.has(t.type));
+            if (aOut && bOut) {
+              bonusPoints += 2;
+              items.push({ label: 'Chanta (Outside Hand)', pts: 2 });
+            }
+          }
+
+          const preDealerTotal = basePoints + bonusPoints;
+          if (preDealerTotal < 5) continue;
+
+          const dealerBonus = isDealer ? 2 : 0;
+          if (dealerBonus > 0) items.push({ label: 'Dealer Bonus (親)', pts: 2 });
+
+          const total = preDealerTotal + dealerBonus;
+          if (!best || total > best.total) {
+            best = {
+              total,
+              preDealerTotal,
+              dealerBonus,
+              sets: [setA.tiles.map(t => t.id), setB.tiles.map(t => t.id)],
+              items
+            };
+          }
+        }
+      }
+      return best;
+    }
+
+    /**
+     * Checks:
+     * - waits: tile types that complete a valid >= 5 pt hand
+     * - isFuriten: true if ANY tile in discards would complete hand5 into a valid 2-set hand
+     */
+    function analyzeTenpaiAndFuriten(hand5, discards, doraType, isDealer) {
+      if (!hand5 || hand5.length !== 5) return { waits: [], isFuriten: false };
+
+      const waitTypes = new Set();
+      const shapeWaitTypes = new Set();
+      const handSet = new Set(hand5);
+      const testedSig = new Set();
+
+      for (const cand of ALL_TILES) {
+        if (handSet.has(cand.id)) continue;
+        const sig = `${cand.type}_${cand.isRed}`;
+        if (testedSig.has(sig)) continue;
+        testedSig.add(sig);
+
+        const six = [...hand5, cand.id];
+        if (canFormTwoSets(six)) {
+          shapeWaitTypes.add(cand.type);
+          if (evaluateHand(six, doraType, isDealer)) {
+            waitTypes.add(cand.type);
+          }
+        }
+      }
+
+      let isFuriten = false;
+      if (shapeWaitTypes.size > 0 && discards && discards.length > 0) {
+        for (const dId of discards) {
+          if (shapeWaitTypes.has(getTile(dId).type)) {
+            isFuriten = true;
+            break;
+          }
+        }
+      }
+
+      return { waits: Array.from(waitTypes), isFuriten };
+    }
+
+    // =========================================================================
+    // 3. PEERJS P2P ARCHITECTURE & AUTHORITATIVE HOST STATE
+    // =========================================================================
+    const PEER_CONFIG = {
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' }
+        ]
+      }
+    };
+
+    const WIND_NAMES = ['East', 'South', 'West', 'North'];
+    const BOT_NAMES = ['Suzume Bot', 'Tora Bot', 'Kiku Bot', 'Hana Bot'];
+
+    let role = null; // 'host' | 'client' | 'solo'
+    let peer = null;
+    let hostConnections = new Map(); // playerId -> DataConnection (host only)
+    let clientConn = null; // DataConnection to host (client only)
+
+    let myPlayerId = null;
+    let currentRoomCode = null;
+    let hostState = null;   // Full authoritative state (host & solo)
+    let viewState = null;   // Sanitized state rendered by UI
+    let selectedTileId = null;
+    let helperEnabled = true;
+
+    let botTimer = null;
+    let ronCountdownTimer = null;
+    let ronSecondsLeft = 8;
+
+    function getNickname() {
+      const val = document.getElementById('input-nickname').value.trim();
+      return val || `Player ${Math.floor(10 + Math.random() * 89)}`;
+    }
+
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    function setP2PStatus(msg, isError = false) {
+      const el = document.getElementById('p2p-status-banner');
+      if (!msg) {
+        el.classList.add('hidden');
+        return;
+      }
+      el.textContent = msg;
+      el.className = isError
+        ? 'text-xs bg-red-950/85 border border-red-400/60 text-red-200 rounded-xl p-2.5 text-center font-semibold'
+        : 'text-xs bg-amber-950/80 border border-amber-400/50 text-amber-200 rounded-xl p-2.5 text-center font-medium';
+      el.classList.remove('hidden');
+    }
+
+    // --- CREATE ROOM (HOST) ---
+    function createP2PRoom() {
+      if (typeof Peer === 'undefined') {
+        setP2PStatus('PeerJS failed to load. Check your internet connection.', true);
+        return;
+      }
+      cleanupNetwork();
+      const nickname = getNickname();
+      const code = generateRoomCode();
+      currentRoomCode = code;
+      role = 'host';
+      myPlayerId = 'host_' + Math.random().toString(36).slice(2, 8);
+
+      setP2PStatus('Creating P2P room...');
+      document.getElementById('btn-create-room').disabled = true;
+
+      peer = new Peer('suzumejong-' + code, PEER_CONFIG);
+
+      peer.on('open', () => {
+        setP2PStatus('');
+        document.getElementById('btn-create-room').disabled = false;
+        hostState = {
+          roomCode: code,
+          hostId: myPlayerId,
+          phase: 'lobby',
+          roundNumber: 0,
+          maxRotations: 1,
+          dealerIndex: 0,
+          turnIndex: 0,
+          wall: [],
+          doraTileId: null,
+          drawnTileId: null,
+          lastDiscard: null,
+          ronCandidates: [],
+          roundResult: null,
+          players: [{
+            id: myPlayerId,
+            name: nickname,
+            score: 40,
+            hand: [],
+            discards: [],
+            isBot: false,
+            connected: true
+          }]
+        };
+        broadcastHostState();
+        showToast(`Room ${code} ready!`);
+      });
+
+      peer.on('connection', (conn) => {
+        conn.on('data', (msg) => handleHostIncomingMessage(conn, msg));
+        conn.on('close', () => handleClientDisconnect(conn));
+        conn.on('error', () => handleClientDisconnect(conn));
+      });
+
+      peer.on('error', (err) => {
+        document.getElementById('btn-create-room').disabled = false;
+        console.error('PeerJS Host error:', err);
+        setP2PStatus(`Connection error: ${err.type || 'Could not create room'}. Try again.`, true);
+      });
+    }
+
+    // --- JOIN ROOM (CLIENT) ---
+    function joinP2PRoom() {
+      if (typeof Peer === 'undefined') {
+        setP2PStatus('PeerJS failed to load. Check your internet connection.', true);
+        return;
+      }
+      const code = document.getElementById('input-room-code').value.trim().toUpperCase();
+      if (code.length !== 4) {
+        setP2PStatus('Please enter a 4-character room code.', true);
+        return;
+      }
+
+      cleanupNetwork();
+      const nickname = getNickname();
+      currentRoomCode = code;
+      role = 'client';
+      myPlayerId = 'p_' + Math.random().toString(36).slice(2, 9);
+
+      setP2PStatus(`Connecting to room ${code}...`);
+      document.getElementById('btn-join-room').disabled = true;
+
+      peer = new Peer(PEER_CONFIG);
+
+      peer.on('open', () => {
+        clientConn = peer.connect('suzumejong-' + code, { reliable: true });
+
+        clientConn.on('open', () => {
+          setP2PStatus('');
+          document.getElementById('btn-join-room').disabled = false;
+          clientConn.send({ type: 'join', playerId: myPlayerId, name: nickname });
+        });
+
+        clientConn.on('data', (msg) => {
+          if (msg.type === 'state') {
+            viewState = msg.state;
+            renderCurrentView();
+          } else if (msg.type === 'error') {
+            showToast(msg.message);
+            setP2PStatus(msg.message, true);
+            leaveGame();
+          }
+        });
+
+        clientConn.on('close', () => {
+          showGameNetBanner('Disconnected from Host. Please rejoin or start a new room.');
+        });
+
+        clientConn.on('error', () => {
+          showGameNetBanner('Connection to Host lost.');
+        });
+      });
+
+      peer.on('error', (err) => {
+        document.getElementById('btn-join-room').disabled = false;
+        console.error('PeerJS Client error:', err);
+        setP2PStatus(err.type === 'peer-unavailable' ? `Room ${code} not found.` : `Connection error: ${err.type}`, true);
+      });
+    }
+
+    function handleHostIncomingMessage(conn, msg) {
+      if (!hostState) return;
+
+      if (msg.type === 'join') {
+        if (hostState.phase !== 'lobby') {
+          conn.send({ type: 'error', message: 'Match is already in progress.' });
+          return;
+        }
+        if (hostState.players.length >= 5) {
+          conn.send({ type: 'error', message: 'Room is full (max 5 players).' });
+          return;
+        }
+        conn.playerId = msg.playerId;
+        hostConnections.set(msg.playerId, conn);
+        hostState.players.push({
+          id: msg.playerId,
+          name: String(msg.name || 'Player').slice(0, 12),
+          score: 40,
+          hand: [],
+          discards: [],
+          isBot: false,
+          connected: true
+        });
+        broadcastHostState();
+        return;
+      }
+
+      if (msg.type === 'action') {
+        const pIdx = hostState.players.findIndex(p => p.id === msg.playerId);
+        if (pIdx !== -1) processHostAction(pIdx, msg.action);
+      }
+    }
+
+    function handleClientDisconnect(conn) {
+      if (!hostState || !conn.playerId) return;
+      hostConnections.delete(conn.playerId);
+      const p = hostState.players.find(pl => pl.id === conn.playerId);
+      if (!p) return;
+
+      if (hostState.phase === 'lobby') {
+        hostState.players = hostState.players.filter(pl => pl.id !== conn.playerId);
+      } else {
+        // Convert disconnected player to AI Bot so the match never stalls!
+        p.connected = false;
+        p.isBot = true;
+        if (!p.name.includes('(Bot)')) p.name = p.name.slice(0, 8) + ' (Bot)';
+        showToast(`${p.name} disconnected — AI took over.`);
+      }
+      broadcastHostState();
+      scheduleBotIfNeeded();
+    }
+
+    /**
+     * Sanitizes authoritative hostState per player so clients ONLY see their own private hand.
+     */
+    function sanitizeStateForPlayer(state, targetPlayerId) {
+      const revealAllHands = state.phase === 'round_over' || state.phase === 'match_over';
+      return {
+        roomCode: state.roomCode,
+        hostId: state.hostId,
+        phase: state.phase,
+        roundNumber: state.roundNumber,
+        maxRotations: state.maxRotations,
+        dealerIndex: state.dealerIndex,
+        turnIndex: state.turnIndex,
+        wallCount: state.wall.length,
+        doraTileId: state.doraTileId,
+        drawnTileId: state.players[state.turnIndex]?.id === targetPlayerId ? state.drawnTileId : null,
+        lastDiscard: state.lastDiscard,
+        ronCandidates: state.ronCandidates,
+        roundResult: state.roundResult,
+        players: state.players.map(p => ({
+          id: p.id,
+          name: p.name,
+          score: p.score,
+          isBot: p.isBot,
+          connected: p.connected,
+          discards: p.discards,
+          handCount: p.hand.length,
+          hand: (p.id === targetPlayerId || revealAllHands) ? p.hand : []
+        }))
+      };
+    }
+
+    function broadcastHostState() {
+      if (!hostState) return;
+      viewState = sanitizeStateForPlayer(hostState, myPlayerId);
+      renderCurrentView();
+
+      if (role === 'host') {
+        for (const [pid, conn] of hostConnections.entries()) {
+          if (conn.open) {
+            conn.send({ type: 'state', state: sanitizeStateForPlayer(hostState, pid) });
+          }
+        }
+      }
+    }
+
+    function sendPlayerAction(action) {
+      if (role === 'client') {
+        if (clientConn && clientConn.open) {
+          clientConn.send({ type: 'action', playerId: myPlayerId, action });
+        }
+      } else {
+        const myIdx = hostState.players.findIndex(p => p.id === myPlayerId);
+        if (myIdx !== -1) processHostAction(myIdx, action);
+      }
+    }
+
+    // =========================================================================
+    // 4. HOST LOBBY & SOLO START
+    // =========================================================================
+    function hostAddBot() {
+      if (!hostState || hostState.players.length >= 5) return;
+      const botNum = hostState.players.filter(p => p.isBot).length;
+      hostState.players.push({
+        id: 'bot_' + Math.random().toString(36).slice(2, 7),
+        name: BOT_NAMES[botNum % BOT_NAMES.length],
+        score: 40,
+        hand: [],
+        discards: [],
+        isBot: true,
+        connected: true
+      });
+      broadcastHostState();
+    }
+
+    function hostRemoveBot(botId) {
+      if (!hostState || hostState.phase !== 'lobby') return;
+      hostState.players = hostState.players.filter(p => p.id !== botId);
+      broadcastHostState();
+    }
+
+    function hostStartMatch() {
+      if (!hostState || hostState.players.length < 2) return;
+      // Everyone is Dealer once (or twice for 2-3 players)
+      hostState.maxRotations = hostState.players.length <= 3 ? 2 : 1;
+      dealNewRound(true);
+    }
+
+    function startSoloGame() {
+      cleanupNetwork();
+      const nickname = getNickname();
+      const count = parseInt(document.getElementById('solo-player-count').value, 10);
+
+      role = 'solo';
+      currentRoomCode = 'SOLO';
+      myPlayerId = 'human_player';
+
+      const players = [{
+        id: myPlayerId,
+        name: nickname,
+        score: 40,
+        hand: [],
+        discards: [],
+        isBot: false,
+        connected: true
+      }];
+      for (let i = 1; i < count; i++) {
+        players.push({
+          id: `bot_${i}`,
+          name: BOT_NAMES[i - 1],
+          score: 40,
+          hand: [],
+          discards: [],
+          isBot: true,
+          connected: true
+        });
+      }
+
+      hostState = {
+        roomCode: 'SOLO',
+        hostId: myPlayerId,
+        phase: 'playing',
+        roundNumber: 0,
+        maxRotations: count <= 3 ? 2 : 1,
+        dealerIndex: 0,
+        turnIndex: 0,
+        wall: [],
+        doraTileId: null,
+        drawnTileId: null,
+        lastDiscard: null,
+        ronCandidates: [],
+        roundResult: null,
+        players
+      };
+
+      dealNewRound(true);
+    }
+
+    // =========================================================================
+    // 5. AUTHORITATIVE GAME LOOP (HOST / SOLO)
+    // =========================================================================
+    function shuffleDeck() {
+      const ids = ALL_TILES.map(t => t.id);
+      for (let i = ids.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [ids[i], ids[j]] = [ids[j], ids[i]];
+      }
+      return ids;
+    }
+
+    function dealNewRound(isFirstRound) {
+      clearTimers();
+      selectedTileId = null;
+      const deck = shuffleDeck();
+      const numPlayers = hostState.players.length;
+
+      hostState.dealerIndex = isFirstRound ? 0 : (hostState.dealerIndex + 1) % numPlayers;
+      hostState.roundNumber = isFirstRound ? 1 : hostState.roundNumber + 1;
+      hostState.turnIndex = hostState.dealerIndex;
+      hostState.phase = 'playing';
+      hostState.lastDiscard = null;
+      hostState.ronCandidates = [];
+      hostState.roundResult = null;
+
+      hostState.players.forEach(p => {
+        if (isFirstRound) p.score = 40;
+        p.hand = sortTileIds(deck.splice(0, 5));
+        p.discards = [];
+      });
+
+      hostState.doraTileId = deck.pop();
+      const firstDraw = deck.pop();
+      hostState.players[hostState.dealerIndex].hand.push(firstDraw);
+      hostState.drawnTileId = firstDraw;
+      hostState.wall = deck;
+
+      broadcastHostState();
+      scheduleBotIfNeeded();
+    }
+
+    function processHostAction(playerIdx, action) {
+      if (!hostState) return;
+
+      if (action.type === 'discard') {
+        if (hostState.phase !== 'playing' || hostState.turnIndex !== playerIdx) return;
+        executeHostDiscard(playerIdx, action.tileId);
+      } else if (action.type === 'tsumo') {
+        if (hostState.phase !== 'playing' || hostState.turnIndex !== playerIdx) return;
+        executeHostTsumo(playerIdx);
+      } else if (action.type === 'ron' || action.type === 'pass') {
+        if (hostState.phase !== 'ron_window') return;
+        submitHostRonDecision(playerIdx, action.type);
+      }
+    }
+
+    function executeHostDiscard(playerIdx, tileId) {
+      const player = hostState.players[playerIdx];
+      const pos = player.hand.indexOf(tileId);
+      if (pos === -1) return;
+
+      player.hand.splice(pos, 1);
+      player.hand = sortTileIds(player.hand);
+      player.discards.push(tileId);
+
+      hostState.lastDiscard = { tileId, playerIndex: playerIdx };
+      hostState.drawnTileId = null;
+
+      // Check clockwise for Ron eligibility
+      const doraType = getTile(hostState.doraTileId).type;
+      const numPlayers = hostState.players.length;
+      const ronCandidates = [];
+
+      for (let offset = 1; offset < numPlayers; offset++) {
+        const idx = (playerIdx + offset) % numPlayers;
+        const p = hostState.players[idx];
+        const isDealer = idx === hostState.dealerIndex;
+        const evalRes = evaluateHand([...p.hand, tileId], doraType, isDealer);
+        if (evalRes) {
+          const { isFuriten } = analyzeTenpaiAndFuriten(p.hand, p.discards, doraType, isDealer);
+          if (!isFuriten) {
+            ronCandidates.push({
+              playerIndex: idx,
+              score: evalRes.total,
+              decision: 'pending'
+            });
+          }
+        }
+      }
+
+      if (ronCandidates.length > 0) {
+        hostState.phase = 'ron_window';
+        hostState.ronCandidates = ronCandidates;
+        startRonCountdown();
+        broadcastHostState();
+        scheduleBotIfNeeded();
+      } else {
+        advanceTurnAndDraw();
+      }
+    }
+
+    function startRonCountdown() {
+      if (ronCountdownTimer) clearInterval(ronCountdownTimer);
+      ronSecondsLeft = 8;
+      updateRonTimerUI();
+      ronCountdownTimer = setInterval(() => {
+        ronSecondsLeft--;
+        updateRonTimerUI();
+        if (ronSecondsLeft <= 0) {
+          clearInterval(ronCountdownTimer);
+          ronCountdownTimer = null;
+          if (hostState && hostState.phase === 'ron_window') {
+            // Auto-pass any remaining pending players
+            hostState.ronCandidates.forEach(c => {
+              if (c.decision === 'pending') c.decision = 'pass';
+            });
+            resolveRonWindow();
+          }
+        }
+      }, 1000);
+    }
+
+    function updateRonTimerUI() {
+      const el = document.getElementById('ron-timer-sec');
+      if (el) el.textContent = Math.max(0, ronSecondsLeft);
+    }
+
+    function submitHostRonDecision(playerIdx, decision) {
+      const cand = hostState.ronCandidates.find(c => c.playerIndex === playerIdx);
+      if (!cand || cand.decision !== 'pending') return;
+      cand.decision = decision;
+      resolveRonWindow();
+    }
+
+    function resolveRonWindow() {
+      for (const c of hostState.ronCandidates) {
+        if (c.decision === 'pending') {
+          broadcastHostState();
+          return;
+        }
+        if (c.decision === 'ron') {
+          clearTimers();
+          const winnerIdx = c.playerIndex;
+          const loserIdx = hostState.lastDiscard.playerIndex;
+          const winner = hostState.players[winnerIdx];
+          const loser = hostState.players[loserIdx];
+          const doraType = getTile(hostState.doraTileId).type;
+          const evalRes = evaluateHand([...winner.hand, hostState.lastDiscard.tileId], doraType, winnerIdx === hostState.dealerIndex);
+
+          winner.score += evalRes.total;
+          loser.score -= evalRes.total;
+
+          const transfers = hostState.players.map((p, idx) => ({
+            name: p.name,
+            delta: idx === winnerIdx ? evalRes.total : (idx === loserIdx ? -evalRes.total : 0),
+            newScore: p.score
+          }));
+
+          hostState.phase = 'round_over';
+          hostState.ronCandidates = [];
+          hostState.roundResult = {
+            type: 'ron',
+            winnerName: winner.name,
+            loserName: loser.name,
+            evalRes,
+            transfers
+          };
+          broadcastHostState();
+          return;
+        }
+      }
+      clearTimers();
+      advanceTurnAndDraw();
+    }
+
+    function executeHostTsumo(winnerIdx) {
+      clearTimers();
+      const winner = hostState.players[winnerIdx];
+      const doraType = getTile(hostState.doraTileId).type;
+      const evalRes = evaluateHand(winner.hand, doraType, winnerIdx === hostState.dealerIndex);
+      if (!evalRes) return;
+
+      const payEach = Math.ceil(evalRes.total / (hostState.players.length - 1));
+      let totalGained = 0;
+
+      const transfers = hostState.players.map((p, idx) => {
+        if (idx === winnerIdx) return { name: p.name, delta: 0, newScore: p.score };
+        p.score -= payEach;
+        totalGained += payEach;
+        return { name: p.name, delta: -payEach, newScore: p.score };
+      });
+
+      winner.score += totalGained;
+      transfers[winnerIdx] = { name: winner.name, delta: totalGained, newScore: winner.score };
+
+      hostState.phase = 'round_over';
+      hostState.roundResult = {
+        type: 'tsumo',
+        winnerName: winner.name,
+        evalRes,
+        transfers
+      };
+      broadcastHostState();
+    }
+
+    function advanceTurnAndDraw() {
+      if (hostState.wall.length === 0) {
+        hostState.phase = 'round_over';
+        hostState.roundResult = {
+          type: 'draw',
+          transfers: hostState.players.map(p => ({ name: p.name, delta: 0, newScore: p.score }))
+        };
+        broadcastHostState();
+        return;
+      }
+
+      const nextTurn = (hostState.turnIndex + 1) % hostState.players.length;
+      const drawn = hostState.wall.pop();
+      hostState.players[nextTurn].hand.push(drawn);
+      hostState.turnIndex = nextTurn;
+      hostState.drawnTileId = drawn;
+      hostState.phase = 'playing';
+      hostState.ronCandidates = [];
+
+      broadcastHostState();
+      scheduleBotIfNeeded();
+    }
+
+    function hostNextRoundOrPlayAgain() {
+      if (!hostState) return;
+      if (hostState.phase === 'match_over') {
+        dealNewRound(true); // Play Again!
+        return;
+      }
+      const totalRounds = hostState.players.length * hostState.maxRotations;
+      const someoneBusted = hostState.players.some(p => p.score <= 0);
+
+      if (hostState.roundNumber >= totalRounds || someoneBusted) {
+        hostState.phase = 'match_over';
+        broadcastHostState();
+      } else {
+        dealNewRound(false);
+      }
+    }
+
+    // =========================================================================
+    // 6. AI BOT ENGINE
+    // =========================================================================
+    function scheduleBotIfNeeded() {
+      if (botTimer) clearTimeout(botTimer);
+      if (!hostState || role === 'client') return;
+
+      if (hostState.phase === 'ron_window') {
+        const botCand = hostState.ronCandidates.find(c => c.decision === 'pending' && hostState.players[c.playerIndex].isBot);
+        if (botCand) {
+          botTimer = setTimeout(() => submitHostRonDecision(botCand.playerIndex, 'ron'), 550);
+        }
+        return;
+      }
+
+      if (hostState.phase === 'playing') {
+        const active = hostState.players[hostState.turnIndex];
+        if (active && active.isBot) {
+          botTimer = setTimeout(() => runBotTurn(hostState.turnIndex), 700);
+        }
+      }
+    }
+
+    function runBotTurn(botIdx) {
+      if (!hostState || hostState.phase !== 'playing' || hostState.turnIndex !== botIdx) return;
+      const bot = hostState.players[botIdx];
+      const doraType = getTile(hostState.doraTileId).type;
+      const isDealer = botIdx === hostState.dealerIndex;
+
+      if (evaluateHand(bot.hand, doraType, isDealer)) {
+        executeHostTsumo(botIdx);
+        return;
+      }
+
+      let bestDiscard = bot.hand[0];
+      let bestVal = -999;
+
+      for (let i = 0; i < bot.hand.length; i++) {
+        const candDiscard = bot.hand[i];
+        const rem = bot.hand.filter((_, idx) => idx !== i);
+        let val = 0;
+
+        const { waits } = analyzeTenpaiAndFuriten(rem, bot.discards, doraType, isDealer);
+        val += waits.length * 25;
+
+        for (const id of rem) {
+          const t = getTile(id);
+          if (t.isRed) val += 4;
+          if (t.type === doraType) val += 4;
+        }
+
+        for (let a = 0; a < rem.length; a++) {
+          for (let b = a + 1; b < rem.length; b++) {
+            const ta = getTile(rem[a]).type, tb = getTile(rem[b]).type;
+            if (ta === tb) val += 6;
+            else if (typeof ta === 'number' && typeof tb === 'number') {
+              const diff = Math.abs(ta - tb);
+              if (diff === 1) val += 4;
+              else if (diff === 2) val += 1.5;
+            }
+          }
+        }
+
+        if (val > bestVal) {
+          bestVal = val;
+          bestDiscard = candDiscard;
+        }
+      }
+
+      executeHostDiscard(botIdx, bestDiscard);
+    }
+
+    // =========================================================================
+    // 7. UI INTERACTIONS & RENDERING
+    // =========================================================================
+    function switchLandingTab(tab) {
+      const isOnline = tab === 'online';
+      document.getElementById('panel-online').classList.toggle('hidden', !isOnline);
+      document.getElementById('panel-solo').classList.toggle('hidden', isOnline);
+      document.getElementById('tab-online').className = isOnline
+        ? 'py-2 rounded-lg text-xs font-extrabold transition bg-amber-500/20 text-amber-300 border border-amber-400/45'
+        : 'py-2 rounded-lg text-xs font-extrabold transition text-emerald-200/70 hover:text-white';
+      document.getElementById('tab-solo').className = !isOnline
+        ? 'py-2 rounded-lg text-xs font-extrabold transition bg-amber-500/20 text-amber-300 border border-amber-400/45'
+        : 'py-2 rounded-lg text-xs font-extrabold transition text-emerald-200/70 hover:text-white';
+    }
+
+    function selectHandTile(tileId) {
+      if (!viewState || viewState.phase !== 'playing') return;
+      const myIdx = viewState.players.findIndex(p => p.id === myPlayerId);
+      if (viewState.turnIndex !== myIdx) return;
+
+      if (selectedTileId === tileId) {
+        confirmDiscardSelected();
+      } else {
+        selectedTileId = tileId;
+        renderGameTable();
+      }
+    }
+
+    function confirmDiscardSelected() {
+      if (selectedTileId === null) return;
+      const tileToDiscard = selectedTileId;
+      selectedTileId = null;
+      sendPlayerAction({ type: 'discard', tileId: tileToDiscard });
+    }
+
+    function renderCurrentView() {
+      const vLanding = document.getElementById('view-landing');
+      const vLobby = document.getElementById('view-lobby');
+      const vGame = document.getElementById('view-game');
+
+      if (!viewState) {
+        vLanding.classList.remove('hidden');
+        vLobby.classList.add('hidden'); vLobby.classList.remove('flex');
+        vGame.classList.add('hidden'); vGame.classList.remove('flex');
+        return;
+      }
+
+      if (viewState.phase === 'lobby') {
+        vLanding.classList.add('hidden');
+        vLobby.classList.remove('hidden'); vLobby.classList.add('flex');
+        vGame.classList.add('hidden'); vGame.classList.remove('flex');
+        renderLobby();
+        return;
+      }
+
+      vLanding.classList.add('hidden');
+      vLobby.classList.add('hidden'); vLobby.classList.remove('flex');
+      vGame.classList.remove('hidden'); vGame.classList.add('flex');
+      renderGameTable();
+    }
+
+    function renderLobby() {
+      document.getElementById('lobby-room-code').textContent = viewState.roomCode;
+      document.getElementById('lobby-player-count').textContent = viewState.players.length;
+
+      const isHost = viewState.hostId === myPlayerId;
+      document.getElementById('lobby-players-list').innerHTML = viewState.players.map((p, i) => `
+        <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-black/35 border border-white/10">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-amber-500/20 border border-amber-400/45 text-amber-300 text-xs font-black flex items-center justify-center">${i + 1}</span>
+            <span class="font-bold text-sm text-white">${escapeHtml(p.name)}</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            ${p.id === viewState.hostId
+              ? '<span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-amber-400/20 text-amber-300">Host</span>'
+              : (p.isBot
+                ? `${isHost ? `<button onclick="hostRemoveBot('${p.id}')" class="text-[10px] px-2 py-0.5 rounded bg-red-900/70 text-red-200 font-bold">Remove</button>` : '<span class="text-[10px] text-emerald-300/70 font-bold">AI Bot</span>'}`
+                : '<span class="text-[10px] text-emerald-300 font-bold">Ready</span>')}
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('lobby-host-controls').classList.toggle('hidden', !isHost);
+      document.getElementById('lobby-guest-msg').classList.toggle('hidden', isHost);
+      document.getElementById('btn-add-bot').disabled = viewState.players.length >= 5;
+      document.getElementById('btn-start-p2p').disabled = viewState.players.length < 2;
+    }
+
+    function renderGameTable() {
+      const myIdx = viewState.players.findIndex(p => p.id === myPlayerId);
+      if (myIdx === -1) return;
+      const myPlayer = viewState.players[myIdx];
+      const numPlayers = viewState.players.length;
+      const doraType = getTile(viewState.doraTileId).type;
+
+      // Top Bar
+      document.getElementById('top-room-badge').textContent = viewState.roomCode || 'SOLO';
+      const windIdx = Math.floor((viewState.roundNumber - 1) / numPlayers) % 4;
+      const handNum = ((viewState.roundNumber - 1) % numPlayers) + 1;
+      document.getElementById('top-round-label').textContent = `${WIND_NAMES[windIdx]} ${handNum}`;
+      document.getElementById('top-wall-count').textContent = viewState.wallCount;
+      document.getElementById('top-dora-tile').innerHTML = createTileHTML(viewState.doraTileId, 'xs');
+
+      // Opponents Area (clockwise)
+      const oppArea = document.getElementById('opponents-area');
+      const oppCount = numPlayers - 1;
+      oppArea.className = oppCount === 1 ? 'grid grid-cols-1 gap-1.5 shrink-0' : 'grid grid-cols-2 gap-1.5 shrink-0';
+
+      let oppHtml = '';
+      for (let offset = 1; offset < numPlayers; offset++) {
+        const idx = (myIdx + offset) % numPlayers;
+        const p = viewState.players[idx];
+        const isTurn = viewState.phase === 'playing' && viewState.turnIndex === idx;
+        const isDealer = idx === viewState.dealerIndex;
+        const isLastDiscarder = viewState.lastDiscard && viewState.lastDiscard.playerIndex === idx;
+
+        const discardsHtml = p.discards.map((dId, dIdx) => {
+          const isLatest = isLastDiscarder && dIdx === p.discards.length - 1;
+          return createTileHTML(dId, 'xs', { doraType, lastDiscard: isLatest });
+        }).join('');
+
+        oppHtml += `
+          <div class="rounded-xl p-1.5 bg-black/30 border ${isTurn ? 'border-amber-400 shadow-[0_0_10px_rgba(250,204,21,0.35)]' : 'border-white/10'}">
+            <div class="flex items-center justify-between mb-1">
+              <div class="flex items-center gap-1 truncate">
+                ${isDealer ? '<span class="px-1 rounded bg-amber-400 text-red-950 text-[9px] font-black">親</span>' : ''}
+                <span class="text-[11px] font-bold text-white truncate">${escapeHtml(p.name)}</span>
+              </div>
+              <span class="text-[11px] font-extrabold text-amber-300 shrink-0">${p.score}</span>
+            </div>
+            <div class="flex flex-wrap gap-0.5 min-h-[34px] items-center">
+              ${discardsHtml || '<span class="text-[10px] text-emerald-200/35 italic">No discards</span>'}
+            </div>
+          </div>
+        `;
+      }
+      oppArea.innerHTML = oppHtml;
+
+      // Center Status & Win Prompts
+      const statusEl = document.getElementById('turn-status-text');
+      const ronBox = document.getElementById('ron-prompt-box');
+      const tsumoBox = document.getElementById('tsumo-prompt-box');
+      ronBox.classList.add('hidden');
+      tsumoBox.classList.add('hidden');
+
+      const isMyTurn = viewState.phase === 'playing' && viewState.turnIndex === myIdx;
+
+      if (viewState.phase === 'playing') {
+        if (isMyTurn) {
+          statusEl.innerHTML = `<span class="text-amber-300">Your Turn!</span> Tap a tile twice to discard.`;
+          const tsumoEval = evaluateHand(myPlayer.hand, doraType, myIdx === viewState.dealerIndex);
+          if (tsumoEval) {
+            tsumoBox.classList.remove('hidden');
+            document.getElementById('btn-declare-tsumo').textContent = `TSUMO! (+${tsumoEval.total} pts)`;
+          }
+        } else {
+          statusEl.innerHTML = `Waiting for <span class="text-amber-200">${escapeHtml(viewState.players[viewState.turnIndex].name)}</span>...`;
+        }
+      } else if (viewState.phase === 'ron_window') {
+        const myCand = viewState.ronCandidates.find(c => c.playerIndex === myIdx);
+        if (myCand && myCand.decision === 'pending') {
+          statusEl.innerHTML = `<span class="text-red-300 font-extrabold">Winning tile discarded!</span>`;
+          ronBox.classList.remove('hidden');
+          document.getElementById('btn-declare-ron').textContent = `RON! (+${myCand.score} pts)`;
+          if (role === 'client' && !ronCountdownTimer) {
+            // Local visual countdown for client
+            ronSecondsLeft = 8;
+            updateRonTimerUI();
+            ronCountdownTimer = setInterval(() => {
+              ronSecondsLeft--;
+              updateRonTimerUI();
+              if (ronSecondsLeft <= 0) { clearInterval(ronCountdownTimer); ronCountdownTimer = null; }
+            }, 1000);
+          }
+        } else {
+          statusEl.innerHTML = `Checking for <span class="text-amber-300">RON</span> calls...`;
+        }
+      } else {
+        if (role === 'client' && ronCountdownTimer) {
+          clearInterval(ronCountdownTimer);
+          ronCountdownTimer = null;
+        }
+      }
+
+      // My Discard River
+      document.getElementById('my-name-label').textContent = myPlayer.name;
+      document.getElementById('my-score-label').textContent = myPlayer.score;
+      document.getElementById('my-dealer-badge').classList.toggle('hidden', myIdx !== viewState.dealerIndex);
+
+      const isMyLastDiscard = viewState.lastDiscard && viewState.lastDiscard.playerIndex === myIdx;
+      document.getElementById('my-discards-row').innerHTML = myPlayer.discards.map((dId, dIdx) => {
+        const isLatest = isMyLastDiscard && dIdx === myPlayer.discards.length - 1;
+        return createTileHTML(dId, 'sm', { doraType, lastDiscard: isLatest });
+      }).join('') || '<span class="text-[10px] text-emerald-200/35 italic">Your discards appear here</span>';
+
+      // Tenpai & Furiten Helper
+      const helperBar = document.getElementById('helper-bar');
+      if (helperEnabled && myPlayer.hand.length === 5) {
+        const { waits, isFuriten } = analyzeTenpaiAndFuriten(myPlayer.hand, myPlayer.discards, doraType, myIdx === viewState.dealerIndex);
+        if (waits.length > 0) {
+          helperBar.classList.remove('hidden');
+          document.getElementById('helper-tenpai-text').innerHTML =
+            `<span class="text-amber-300 font-extrabold">TENPAI:</span> ${waits.map(w => `<span class="px-1.5 py-0.2 rounded bg-black/45 border border-amber-400/45 text-white font-bold">${getTileLabel(w)}</span>`).join('')}`;
+          document.getElementById('helper-furiten-badge').classList.toggle('hidden', !isFuriten);
+        } else {
+          helperBar.classList.add('hidden');
+        }
+      } else {
+        helperBar.classList.add('hidden');
+      }
+
+      // My 6-Tile Hand Rack
+      const dock = document.getElementById('my-hand-dock');
+      const hand = myPlayer.hand || [];
+      let mainTiles = hand;
+      let drawnTile = null;
+      if (hand.length === 6 && viewState.drawnTileId !== null && hand.includes(viewState.drawnTileId)) {
+        const idx = hand.indexOf(viewState.drawnTileId);
+        drawnTile = hand[idx];
+        mainTiles = sortTileIds(hand.filter((_, i) => i !== idx));
+      } else {
+        mainTiles = sortTileIds(hand);
+      }
+
+      let handHtml = mainTiles.map(id => createTileHTML(id, 'lg', {
+        doraType,
+        selected: selectedTileId === id,
+        clickable: isMyTurn,
+        onClick: isMyTurn ? `selectHandTile(${id})` : ''
+      })).join('');
+
+      if (drawnTile !== null) {
+        handHtml += createTileHTML(drawnTile, 'lg', {
+          doraType,
+          drawn: true,
+          selected: selectedTileId === drawnTile,
+          clickable: isMyTurn,
+          onClick: isMyTurn ? `selectHandTile(${drawnTile})` : ''
+        });
+      }
+      dock.innerHTML = handHtml;
+
+      document.getElementById('btn-discard-selected').disabled = !(isMyTurn && selectedTileId !== null);
+      document.getElementById('hand-hint-text').textContent = isMyTurn
+        ? (selectedTileId !== null ? 'Tap again or press Discard' : 'Tap a tile to select')
+        : 'Opponent is playing...';
+
+      // Summary Modal
+      const summaryModal = document.getElementById('modal-round-summary');
+      if (viewState.phase === 'round_over' || viewState.phase === 'match_over') {
+        renderRoundSummaryModal();
+        summaryModal.classList.remove('hidden');
+      } else {
+        summaryModal.classList.add('hidden');
+      }
+    }
+
+    function renderRoundSummaryModal() {
+      const titleEl = document.getElementById('summary-title');
+      const subEl = document.getElementById('summary-subtitle');
+      const bodyEl = document.getElementById('summary-body');
+      const btnNext = document.getElementById('btn-next-round');
+      const waitHost = document.getElementById('summary-wait-host');
+
+      const doraType = getTile(viewState.doraTileId).type;
+      const isHost = role !== 'client';
+      const totalRounds = viewState.players.length * viewState.maxRotations;
+
+      if (viewState.phase === 'match_over') {
+        subEl.textContent = 'Final Standings';
+        titleEl.textContent = 'Match Complete!';
+        const ranked = [...viewState.players].sort((a, b) => b.score - a.score);
+        const medals = ['🥇', '🥈', '🥉', '4️⃣', '5️⃣'];
+        bodyEl.innerHTML = `
+          <div class="space-y-2">
+            ${ranked.map((p, i) => `
+              <div class="flex items-center justify-between p-2.5 rounded-xl bg-black/35 border ${i === 0 ? 'border-amber-400' : 'border-white/10'}">
+                <div class="flex items-center gap-2">
+                  <span class="text-lg">${medals[i] || ''}</span>
+                  <span class="font-bold text-sm text-white">${escapeHtml(p.name)}</span>
+                </div>
+                <span class="text-base font-black text-amber-300">${p.score} pts</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+        btnNext.textContent = 'Play Again';
+        btnNext.classList.toggle('hidden', !isHost);
+        waitHost.classList.toggle('hidden', isHost);
+        return;
+      }
+
+      const res = viewState.roundResult;
+      if (res.type === 'draw') {
+        subEl.textContent = `Round ${viewState.roundNumber} of ${totalRounds}`;
+        titleEl.textContent = 'Exhaustive Draw';
+        bodyEl.innerHTML = `<p class="text-center text-xs text-amber-100/85 py-2">The wall is empty. No points exchanged.</p>`;
+      } else {
+        subEl.textContent = res.type === 'tsumo'
+          ? `${res.winnerName} wins by Self-Draw`
+          : `${res.winnerName} wins off ${res.loserName}`;
+        titleEl.textContent = `${res.type.toUpperCase()}! +${res.evalRes.total} pts`;
+
+        const set1Html = res.evalRes.sets[0].map(id => createTileHTML(id, 'md', { doraType })).join('');
+        const set2Html = res.evalRes.sets[1].map(id => createTileHTML(id, 'md', { doraType })).join('');
+
+        const breakdownHtml = res.evalRes.items.map(item => `
+          <div class="flex justify-between text-xs ${item.highlight ? 'text-amber-300 font-extrabold' : 'text-amber-50/90'}">
+            <span>${item.label}</span>
+            <span class="font-bold">+${item.pts}</span>
+          </div>
+        `).join('');
+
+        const transfersHtml = res.transfers.map(t => `
+          <div class="flex justify-between text-xs py-1 border-b border-white/10 last:border-0">
+            <span class="font-semibold text-white">${escapeHtml(t.name)}</span>
+            <div>
+              <span class="${t.delta > 0 ? 'text-emerald-400' : (t.delta < 0 ? 'text-red-400' : 'text-stone-400')} font-bold mr-2">
+                ${t.delta > 0 ? `+${t.delta}` : t.delta}
+              </span>
+              <span class="text-amber-200 font-extrabold">${t.newScore}</span>
+            </div>
+          </div>
+        `).join('');
+
+        bodyEl.innerHTML = `
+          <div class="flex items-center justify-center gap-3 py-2 bg-black/30 rounded-xl">
+            <div class="flex gap-1">${set1Html}</div>
+            <div class="flex gap-1">${set2Html}</div>
+          </div>
+          <div class="bg-black/30 rounded-xl p-2.5 space-y-1">
+            ${breakdownHtml}
+            <div class="flex justify-between text-sm font-black text-amber-300 pt-1.5 mt-1 border-t border-amber-400/30">
+              <span>Total Score</span>
+              <span>${res.evalRes.total} pts</span>
+            </div>
+          </div>
+          <div class="bg-black/25 rounded-xl p-2.5">${transfersHtml}</div>
+        `;
+      }
+
+      const someoneBusted = viewState.players.some(p => p.score <= 0);
+      btnNext.textContent = (viewState.roundNumber >= totalRounds || someoneBusted) ? 'View Final Rankings' : 'Next Round';
+      btnNext.classList.toggle('hidden', !isHost);
+      waitHost.classList.toggle('hidden', isHost);
+    }
+
+    // =========================================================================
+    // 8. UTILITIES, CLIPBOARD & CLEANUP
+    // =========================================================================
+    function toggleHelper() {
+      helperEnabled = !helperEnabled;
+      const btn = document.getElementById('btn-toggle-helper');
+      btn.textContent = helperEnabled ? '💡 ON' : '💡 OFF';
+      btn.className = helperEnabled
+        ? 'px-2 h-8 rounded-lg bg-emerald-950/80 border border-emerald-400/40 text-emerald-200 text-[10px] font-extrabold'
+        : 'px-2 h-8 rounded-lg bg-black/40 border border-white/15 text-stone-400 text-[10px] font-extrabold';
+      renderGameTable();
+    }
+
+    function copyTextFallback(text, successMsg) {
+      const temp = document.createElement('textarea');
+      temp.value = text;
+      temp.style.position = 'fixed';
+      temp.style.opacity = '0';
+      document.body.appendChild(temp);
+      temp.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch {
+        showToast(text);
+      }
+      document.body.removeChild(temp);
+    }
+
+    function copyInviteLink() {
+      if (!currentRoomCode || currentRoomCode === 'SOLO') return;
+      const url = `${window.location.origin}${window.location.pathname}?room=${currentRoomCode}`;
+      copyTextFallback(url, 'Invite link copied!');
+    }
+
+    function copyRoomCode() {
+      if (!currentRoomCode || currentRoomCode === 'SOLO') return;
+      copyTextFallback(currentRoomCode, `Room code ${currentRoomCode} copied!`);
+    }
+
+    function showGameNetBanner(msg) {
+      const el = document.getElementById('game-net-banner');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function clearTimers() {
+      if (botTimer) { clearTimeout(botTimer); botTimer = null; }
+      if (ronCountdownTimer) { clearInterval(ronCountdownTimer); ronCountdownTimer = null; }
+    }
+
+    function cleanupNetwork() {
+      clearTimers();
+      hostConnections.forEach(c => { try { c.close(); } catch {} });
+      hostConnections.clear();
+      if (clientConn) { try { clientConn.close(); } catch {} clientConn = null; }
+      if (peer) { try { peer.destroy(); } catch {} peer = null; }
+    }
+
+    function leaveGame() {
+      cleanupNetwork();
+      role = null;
+      hostState = null;
+      viewState = null;
+      currentRoomCode = null;
+      selectedTileId = null;
+      document.getElementById('game-net-banner').classList.add('hidden');
+      document.getElementById('modal-leave').classList.add('hidden');
+      document.getElementById('modal-round-summary').classList.add('hidden');
+      renderCurrentView();
+    }
+
+    function openRulesModal() { document.getElementById('modal-rules').classList.remove('hidden'); }
+    function closeRulesModal() { document.getElementById('modal-rules').classList.add('hidden'); }
+    function confirmLeaveModal() { document.getElementById('modal-leave').classList.remove('hidden'); }
+    function closeLeaveModal() { document.getElementById('modal-leave').classList.add('hidden'); }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      setTimeout(() => el.classList.add('opacity-0'), 2200);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    // Initialize landing decorations & check ?room=XXXX invite link
+    window.onload = function() {
+      const decoIds = [0, 5, 10, 15, 36, 40]; // 1s(R), 2s, 3s, 4s, 發, 中
+      document.getElementById('landing-deco-tiles').innerHTML = decoIds.map(id => createTileHTML(id, 'sm')).join('');
+
+      const params = new URLSearchParams(window.location.search);
+      const roomParam = params.get('room');
+      if (roomParam && /^[A-Za-z0-9]{4}$/.test(roomParam.trim())) {
+        switchLandingTab('online');
+        document.getElementById('input-room-code').value = roomParam.trim().toUpperCase();
+        setP2PStatus(`Invited to room ${roomParam.trim().toUpperCase()}! Enter your name and tap Join Room.`);
+      }
+    };
+  </script>
+</body>
+</html>
+```
